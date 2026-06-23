@@ -77,7 +77,7 @@ from .qwen3_vl import Qwen3VLChat
 from .qwen_vl import QwenVL, QwenVLChat
 from .rbdash import RBDash
 from .ristretto import Ristretto
-from .robot_official import RynnBrainOfficialChat, RoboBrain2OfficialChat
+from .robot_official import MiMoOfficialChat, RynnBrainOfficialChat, RoboBrain2OfficialChat
 from .ross import Ross
 from .sail_vl import SailVL
 from .slime import SliME

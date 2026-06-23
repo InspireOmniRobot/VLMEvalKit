@@ -511,6 +511,23 @@ class Point2DParser:
     @staticmethod
     def _strip_md_fence(text: str) -> str:
         s = text.strip()
+        answer_match = re.findall(
+            r'<\s*answer\b[^>]*>(.*?)<\s*/\s*answer\s*>',
+            s,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+        if answer_match:
+            s = answer_match[-1].strip()
+        else:
+            s = re.sub(
+                r'<\s*think\b[^>]*>.*?<\s*/\s*think\s*>',
+                '',
+                s,
+                flags=re.IGNORECASE | re.DOTALL,
+            ).strip()
+            if re.search(r'<\s*/\s*think\s*>', s, flags=re.IGNORECASE):
+                s = re.split(r'<\s*/\s*think\s*>', s, flags=re.IGNORECASE)[-1].strip()
+
         if not s.startswith('```'):
             return s
 

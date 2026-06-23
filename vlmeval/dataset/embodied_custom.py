@@ -37,7 +37,10 @@ class PointInMaskDataset(ImageVQADataset):
         data_path = os.path.join(LMUDataRoot(), f'{dataset}.tsv')
         if not os.path.exists(data_path):
             raise FileNotFoundError(f'{dataset} TSV not found: {data_path}')
-        return load(data_path)
+        data = load(data_path)
+        if 'image_path' in data and data['image_path'].isna().all():
+            data = data.drop(columns=['image_path'])
+        return data
 
     def _task_category(self):
         return self.TASK_CATEGORIES.get(self.dataset_name, [])
@@ -181,7 +184,10 @@ class ShareRobotAffordanceDataset(ImageVQADataset):
         data_path = os.path.join(LMUDataRoot(), f'{dataset}.tsv')
         if not os.path.exists(data_path):
             raise FileNotFoundError(f'{dataset} TSV not found: {data_path}')
-        return load(data_path)
+        data = load(data_path)
+        if 'image_path' in data and data['image_path'].isna().all():
+            data = data.drop(columns=['image_path'])
+        return data
 
     @staticmethod
     def _affordance_action(line):
@@ -526,4 +532,151 @@ class ShareRobotAffordanceDataset(ImageVQADataset):
 
         acc_df = pd.DataFrame([results])
         acc_df.to_csv(acc_csv_path, index=False)
+        return results
+
+
+class ShareRobotTrajectoryDataset(ImageVQADataset):
+    TYPE = 'VQA'
+    MODALITY = 'IMAGE'
+    DEFAULT_JUDGE = 'exact_matching'
+
+    DATASET_URL = {
+        'ShareRobot-Trajectory': '',
+        'ShareRobot-Trajectory_SMOKE': '',
+    }
+
+    @classmethod
+    def supported_datasets(cls):
+        return list(cls.DATASET_URL)
+
+    def load_data(self, dataset):
+        data_path = os.path.join(LMUDataRoot(), f'{dataset}.tsv')
+        if not os.path.exists(data_path):
+            raise FileNotFoundError(f'{dataset} TSV not found: {data_path}')
+        data = load(data_path)
+        if 'image_path' in data and data['image_path'].isna().all():
+            data = data.drop(columns=['image_path'])
+        return data
+
+    def build_prompt(self, line):
+        if isinstance(line, int):
+            line = self.data.iloc[line]
+
+        msgs = []
+        image_path = line.get('image_path', '')
+        if image_path and not pd.isna(image_path):
+            tgt_path = toliststr(image_path)
+            msgs.extend([dict(type='image', value=p) for p in tgt_path if p])
+
+        question = str(line.get('question', '')).strip()
+        if not question:
+            instruction = str(line.get('instruction', '')).strip()
+            question = (
+                'Predict a plausible end-effector trajectory for the robot task. '
+                'Return only a JSON array of [x, y] points in pixel coordinates.'
+                f'\nInstruction: {instruction}'
+            )
+        msgs.append(dict(type='text', value=question))
+        return msgs
+
+    @staticmethod
+    def _strip_answer(text):
+        text = re.sub(r'^```(?:json)?|```$', '', str(text or '').strip(), flags=re.IGNORECASE | re.MULTILINE).strip()
+        matches = re.findall(r'<\s*answer\b[^>]*>(.*?)<\s*/\s*answer\s*>', text, flags=re.IGNORECASE | re.DOTALL)
+        if matches:
+            text = matches[-1]
+        text = re.sub(r'<\s*think\b[^>]*>.*?<\s*/\s*think\s*>', '', text, flags=re.IGNORECASE | re.DOTALL)
+        if '</think>' in text.lower():
+            text = re.split(r'<\s*/\s*think\s*>', text, flags=re.IGNORECASE)[-1]
+        return re.sub(r'^```(?:json)?|```$', '', text.strip(), flags=re.IGNORECASE | re.MULTILINE).strip()
+
+    @classmethod
+    def _parse_points(cls, value):
+        if isinstance(value, str):
+            text = cls._strip_answer(value)
+            try:
+                value = json.loads(text)
+            except Exception:
+                pairs = re.findall(
+                    r'\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]',
+                    text,
+                )
+                value = [[float(x), float(y)] for x, y in pairs]
+        if isinstance(value, dict):
+            for key in ('trajectory', 'points', 'path'):
+                if key in value:
+                    value = value[key]
+                    break
+        pts = []
+        if isinstance(value, (list, tuple)):
+            for item in value:
+                if isinstance(item, dict) and 'x' in item and 'y' in item:
+                    pts.append([float(item['x']), float(item['y'])])
+                elif isinstance(item, (list, tuple)) and len(item) >= 2:
+                    try:
+                        pts.append([float(item[0]), float(item[1])])
+                    except Exception:
+                        pass
+        return np.array(pts, dtype=float) if pts else np.zeros((0, 2), dtype=float)
+
+    @staticmethod
+    def _resample(points, length):
+        if len(points) == length:
+            return points
+        if len(points) == 0 or length <= 0:
+            return np.zeros((0, 2), dtype=float)
+        if len(points) == 1:
+            return np.repeat(points, length, axis=0)
+        src = np.linspace(0.0, 1.0, len(points))
+        dst = np.linspace(0.0, 1.0, length)
+        return np.stack([np.interp(dst, src, points[:, 0]), np.interp(dst, src, points[:, 1])], axis=1)
+
+    def evaluate(self, eval_file, **judge_kwargs):
+        data = load(eval_file)
+        if 'index' in data.columns:
+            data = data.sort_values(by='index')
+
+        point_errors = []
+        endpoint_errors = []
+        parse_ok = []
+        pred_lengths = []
+        gt_lengths = []
+        for _, row in data.iterrows():
+            gt = self._parse_points(row.get('answer', ''))
+            pred = self._parse_points(row.get('prediction', ''))
+            gt_lengths.append(len(gt))
+            pred_lengths.append(len(pred))
+            if len(gt) == 0 or len(pred) == 0:
+                parse_ok.append(False)
+                point_errors.append(np.nan)
+                endpoint_errors.append(np.nan)
+                continue
+            parse_ok.append(True)
+            pred_rs = self._resample(pred, len(gt))
+            dist = np.linalg.norm(pred_rs - gt, axis=1)
+            point_errors.append(float(np.mean(dist)))
+            endpoint_errors.append(float(np.linalg.norm(pred_rs[-1] - gt[-1])))
+
+        data['parse_ok'] = parse_ok
+        data['pred_points'] = pred_lengths
+        data['gt_points'] = gt_lengths
+        data['mean_point_error'] = point_errors
+        data['endpoint_error'] = endpoint_errors
+
+        result_file = get_intermediate_file_path(eval_file, '_trajectory_results', 'xlsx')
+        dump(data, result_file)
+
+        valid_point = np.array([x for x in point_errors if not np.isnan(x)], dtype=float)
+        valid_endpoint = np.array([x for x in endpoint_errors if not np.isnan(x)], dtype=float)
+        parse_rate = float(np.mean(parse_ok)) if parse_ok else 0.0
+        results = {
+            'parse_rate': parse_rate * 100,
+            'mean_point_error': float(np.mean(valid_point)) if len(valid_point) else np.nan,
+            'endpoint_error': float(np.mean(valid_endpoint)) if len(valid_endpoint) else np.nan,
+            'success@10px': float(np.mean(valid_point <= 10.0) * 100) if len(valid_point) else 0.0,
+            'success@20px': float(np.mean(valid_point <= 20.0) * 100) if len(valid_point) else 0.0,
+        }
+        acc_df = pd.DataFrame([results])
+        score_file = get_intermediate_file_path(eval_file, '_acc', 'csv')
+        acc_df.to_csv(score_file, index=False)
         return results

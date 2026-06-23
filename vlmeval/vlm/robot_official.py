@@ -6,6 +6,7 @@ import string
 
 import pandas as pd
 
+from .qwen2_vl import Qwen2VLChat
 from .qwen3_vl import Qwen3VLChat
 
 
@@ -127,6 +128,41 @@ class RynnBrainOfficialChat(OfficialRobotPromptMixin, Qwen3VLChat):
 
     The official examples use Qwen3-VL chat template plus [0,1000] visual
     coordinates and XML-wrapped tuple outputs for grounding.
+    """
+
+    def _build_pointing_prompt(self, line, dataset: str) -> str:
+        query = self._spatial_query(line, dataset)
+        return (
+            f'{query}\n'
+            'Generate coordinates for one point. Constraints: x,y in [0,1000]. '
+            'Response must be in the format: <point> (x, y) </point>'
+        )
+
+    def _build_grounding_prompt(self, line, dataset: str) -> str:
+        query = self._spatial_query(line, dataset)
+        return (
+            f'{query}\n'
+            'Generate coordinates for one object bounding box. Constraints: x1,y1,x2,y2 in [0,1000]. '
+            'Response must be in the format: <object> (x1, y1), (x2, y2) </object>'
+        )
+
+    def _build_affordance_prompt(self, line, dataset: str) -> str:
+        query = self._spatial_query(line, dataset)
+        return (
+            'You are a robot using the joint control. '
+            f'The task is "{query}". Please predict a possible affordance area of the end effector.\n'
+            'Generate coordinates for one affordance-area bounding box. Constraints: x1,y1,x2,y2 in [0,1000]. '
+            'Response must be in the format: <object> (x1, y1), (x2, y2) </object>'
+        )
+
+
+class MiMoOfficialChat(OfficialRobotPromptMixin, Qwen2VLChat):
+    """MiMo-Embodied official-style prompt adapter.
+
+    MiMo-Embodied is Qwen2.5-VL based, while its embodied grounding tasks use
+    robot-style [0,1000] visual coordinates. The generic VQA prompt can make it
+    answer with mixed normalized/pixel coordinates, so use the same pointing
+    contract as the official robot prompt adapters.
     """
 
     def _build_pointing_prompt(self, line, dataset: str) -> str:

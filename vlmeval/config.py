@@ -2055,11 +2055,11 @@ qwen2vl_series = {
         use_lmdeploy=True
     ),
     "MiMo-Embodied-7B": partial(
-        vlm.Qwen2VLChat,
+        vlm.MiMoOfficialChat,
         model_path="/storage/dataset/VLM/MODEL/MiMo-Embodied-7B",
         min_pixels=1280 * 28 * 28,
         max_pixels=16384 * 28 * 28,
-        use_custom_prompt=False,
+        use_custom_prompt=True,
         max_new_tokens=1024,
         torch_dtype='bfloat16',
         temperature=0.0,

@@ -9,20 +9,25 @@ bash run_val_bash/run_eval.sh --help
 ```bash
 bash run_val_bash/run_eval.sh \
   --models "HY-Embodied-0.5-X MiMo-Embodied-7B" \
-  --data "CV-Bench-2D CV-Bench-3D DA-2K EmbSpatialBench ERQA RefSpatial RefSpatial-Expand-Bench RoboSpatialHome ShareRobot-Affordance Where2Place RealWorldQA MVBench_8frame"
+  --data "CV-Bench-2D CV-Bench-3D DA-2K EmbSpatialBench ERQA RefSpatial RefSpatial-Expand-Bench RoboSpatialHome ShareRobot-Affordance Where2Place RealWorldQA MVBench_8frame EgoPlan-Bench2 RoboBench-MCQ ShareRobot-Trajectory"
 ```
 REUSE=0 rerun
+LMUData=/storage/dataset/VLM/LMUData
+export LMUData=/storage/dataset/VLM/LMUData
+export HF_HOME=/storage/dataset/VLM/huggingface
+export HUGGINGFACE_HUB_CACHE=/storage/dataset/VLM/huggingface/hub
 ## Presets
 
 ```bash
 bash run_val_bash/run_eval.sh --list-presets
 ```
 
-- `embodied-missing`: `HY-Embodied-0.5-X` and `MiMo-Embodied-7B` on core robot/spatial benchmarks plus `MVBench_8frame`.
+- `embodied-missing`: `HY-Embodied-0.5-X` and `MiMo-Embodied-7B` on core robot/spatial benchmarks plus `MVBench_8frame` and new robotics benchmarks.
 - `embodied-core`: `HY-Embodied-0.5-X` and `MiMo-Embodied-7B` on core robot/spatial benchmarks.
 - `robot-core`: `RynnBrain-*` and `RoboBrain2-*` on core robot/spatial benchmarks.
 - `core`: core robot/spatial benchmarks only; provide models with `--models`.
 - `sparse`: `RealWorldQA` and `MVBench_8frame`; provide models with `--models`.
+- `new-robotics`: `EgoPlan-Bench2`, `RoboBench-MCQ`, and `ShareRobot-Trajectory`; provide models with `--models`.
 - `realworldqa`: `RealWorldQA`; provide models with `--models`.
 - `mvbench`: `MVBench_8frame`; provide models with `--models`.
 - `qwen-sparse`: qwen3-vl API models on `RealWorldQA` and `MVBench_8frame`.
@@ -58,6 +63,15 @@ bash run_val_bash/run_eval.sh \
   --api-mode \
   --models "qwen3-vl-8b-thinking" \
   --preset sparse
+```
+
+Run the new robotics TSV benchmarks:
+
+```bash
+bash run_val_bash/run_eval.sh \
+  --api-mode \
+  --models "qwen3-vl-8b-thinking" \
+  --preset new-robotics
 ```
 
 Useful overrides:

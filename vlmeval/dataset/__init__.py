@@ -28,7 +28,7 @@ from .dude import DUDE
 from .dynamath import Dynamath
 from .EgoExoBench.egoexobench import EgoExoBench_MCQ
 from .embspatialbench import EmbSpatialBench
-from .embodied_custom import PointInMaskDataset, ShareRobotAffordanceDataset
+from .embodied_custom import PointInMaskDataset, ShareRobotAffordanceDataset, ShareRobotTrajectoryDataset
 from .emma import EMMADataset
 from .eriq import ERIQBench
 from .erqa import ERQADataset
@@ -307,7 +307,7 @@ IMAGE_DATASET = [
 IMAGE_DATASET += [
     MindCubeBench, EmbSpatialBench, ViewSpatialBench, MMSIBench, SiteBenchImage,
     SparBench, SpatialVizBench, StareBench, OmniSpatialBench, ERQABench, RoboSpatialBench, RefSpatialBench,  # noqa: E501
-    SPBench, ERIQBench, DA2K, PointInMaskDataset, ShareRobotAffordanceDataset
+    SPBench, ERIQBench, DA2K, PointInMaskDataset, ShareRobotAffordanceDataset, ShareRobotTrajectoryDataset
 ]
 
 # Legacy ERQA wrapper is kept after the EASI implementation so ERQA resolves to

@@ -20,6 +20,11 @@ CORE_DATASETS=(
   Where2Place
 )
 SPARSE_DATASETS=(RealWorldQA MVBench_8frame)
+NEW_ROBOTICS_DATASETS=(
+  EgoPlan-Bench2
+  RoboBench-MCQ
+  ShareRobot-Trajectory
+)
 EMBODIED_MODELS=(HY-Embodied-0.5-X MiMo-Embodied-7B)
 ROBOT_MODELS=(RynnBrain-2B RynnBrain-8B RoboBrain2-3B RoboBrain2-7B)
 QWEN_API_MODELS=(qwen3-vl-8b-thinking qwen3-vl-30b-a3b-thinking qwen3-vl-235b-a22b-instruct)
@@ -56,13 +61,15 @@ list_presets() {
   cat <<'EOF'
 Presets:
   embodied-missing  models: HY-Embodied-0.5-X MiMo-Embodied-7B
-                    data: core + MVBench_8frame
+                    data: core + RealWorldQA + new robotics benchmarks
   embodied-core     models: HY-Embodied-0.5-X MiMo-Embodied-7B
                     data: core
   robot-core        models: RynnBrain/RoboBrain2 local models
                     data: core
   core              data: core only, models must be supplied with --models
   sparse            data: RealWorldQA MVBench_8frame, models must be supplied with --models
+  new-robotics      data: EgoPlan-Bench2 RoboBench-MCQ ShareRobot-Trajectory,
+                    models must be supplied with --models
   realworldqa       data: RealWorldQA, models must be supplied with --models
   mvbench           data: MVBench_8frame, models must be supplied with --models
   qwen-sparse       models: qwen3-vl API models
@@ -147,7 +154,7 @@ case "${PRESET}" in
     ;;
   embodied-missing)
     [[ -z "${MODELS_STR}" ]] && MODELS_STR="$(join_by_space "${EMBODIED_MODELS[@]}")"
-    [[ -z "${DATASETS_STR}" ]] && DATASETS_STR="$(join_by_space "${CORE_DATASETS[@]}" MVBench_8frame)"
+    [[ -z "${DATASETS_STR}" ]] && DATASETS_STR="$(join_by_space "${CORE_DATASETS[@]}" RealWorldQA "${NEW_ROBOTICS_DATASETS[@]}")"
     ;;
   embodied-core)
     [[ -z "${MODELS_STR}" ]] && MODELS_STR="$(join_by_space "${EMBODIED_MODELS[@]}")"
@@ -162,6 +169,9 @@ case "${PRESET}" in
     ;;
   sparse)
     [[ -z "${DATASETS_STR}" ]] && DATASETS_STR="$(join_by_space "${SPARSE_DATASETS[@]}")"
+    ;;
+  new-robotics)
+    [[ -z "${DATASETS_STR}" ]] && DATASETS_STR="$(join_by_space "${NEW_ROBOTICS_DATASETS[@]}")"
     ;;
   realworldqa)
     [[ -z "${DATASETS_STR}" ]] && DATASETS_STR="RealWorldQA"
@@ -380,8 +390,10 @@ run_one_job() {
 run_all_jobs() {
   local -a jobs=()
   local model dataset
-  for model in "${MODELS[@]}"; do
-    for dataset in "${DATASETS[@]}"; do
+  # Schedule by benchmark first so a slow dataset for one model does not
+  # prevent the next model from starting.
+  for dataset in "${DATASETS[@]}"; do
+    for model in "${MODELS[@]}"; do
       jobs+=("${model}|${dataset}")
     done
   done

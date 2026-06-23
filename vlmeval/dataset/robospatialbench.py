@@ -112,7 +112,15 @@ class RoboSpatialBench(ImageVQADataset):
         )
         if match:
             return match.group(1).strip()
-        return text.strip()
+        text = re.sub(
+            r'<\s*think\b[^>]*>.*?<\s*/\s*think\s*>',
+            '',
+            text,
+            flags=re.IGNORECASE | re.DOTALL,
+        ).strip()
+        if re.search(r'<\s*/\s*think\s*>', text, flags=re.IGNORECASE):
+            text = re.split(r'<\s*/\s*think\s*>', text, flags=re.IGNORECASE)[-1].strip()
+        return text
 
     @staticmethod
     def evaluate_answer(ground_truth, generated_answer, img_width=None, img_height=None, parse_fn=None):

@@ -31,6 +31,7 @@ mmbench_video_dataset = {
 
 mvbench_dataset = {
     'MVBench_8frame': partial(MVBench, dataset='MVBench', nframe=8),
+    'MVBench_16frame': partial(MVBench, dataset='MVBench', nframe=16),
     'MVBench_64frame': partial(MVBench, dataset='MVBench', nframe=64),
     # MVBench not support fps, but MVBench_MP4 does
     'MVBench_MP4_8frame': partial(MVBench_MP4, dataset='MVBench_MP4', nframe=8),
